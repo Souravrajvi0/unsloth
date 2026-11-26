@@ -988,10 +988,10 @@ def _raw_config_has_vision_config(
         architectures = config.get("architectures") or []
         model_type = config.get("model_type")
         explicit_vision = (
-            "vision_config" in config
-            or "img_processor" in config
+            bool(config.get("vision_config"))
+            or bool(config.get("img_processor"))
             or "image_token_index" in config
-            or "projector_config" in config
+            or bool(config.get("projector_config"))
         )
         vlm_types, vlm_classes, audio_types = _detection_sets()
         # Audio-only models are vision only if they carry an explicit vision sub-config.

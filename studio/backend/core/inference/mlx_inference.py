@@ -6872,6 +6872,8 @@ class MLXInferenceBackend:
         )
         if vision_off and _text_load_drops_the_tower(route_config, hf_token):
             is_vision = zoo_multimodal = False
+            if not vlm_only_text:
+                vlm_only_text = _zoo_builds_text_on_mlx_vlm(route_config, hf_token)
         kv_bits, turboquant = parse_mlx_kv_quant(kv_quant)
         self._turboquant = turboquant
         if self._turboquant:
@@ -7110,6 +7112,9 @@ class MLXInferenceBackend:
         if vision_freed:
             logger.info("Vision off: %.2f GiB of vision weights not held", vision_freed / 2**30)
         self._reads_vision = bool(is_vision)
+        if not use_vlm and getattr(model, "_is_vlm_model", None) is True:
+            use_vlm = True
+            tokenizer_or_processor = getattr(model, "_processor", tokenizer_or_processor)
         if use_vlm:
             processor = tokenizer_or_processor
             if is_lora:

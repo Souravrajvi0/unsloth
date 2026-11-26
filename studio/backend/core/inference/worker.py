@@ -2301,6 +2301,10 @@ def run_inference_process(
         and not hf_env_offline()
         and (_probe_needs_hub or not _hub_targets_are_local(_probe_model, _probe_base))
     ):
+        try:
+            from huggingface_hub import model_info as _preload_hf_model_info  # noqa: F401
+        except Exception:
+            pass
         from utils.models.model_config import read_hub_model_info_ahead, shared_hub_model_info
         hub_answers.enter_context(shared_hub_model_info())
         model_info_ahead = read_hub_model_info_ahead(model_name, _config_hf_token(config))

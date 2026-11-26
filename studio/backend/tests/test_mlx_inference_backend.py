@@ -5217,6 +5217,47 @@ def test_a_text_family_only_mlx_vlm_ships_is_loaded_and_served_there(monkeypatch
     assert backend._is_vlm is vlm_only and not backend._reads_vision_input()
 
 
+def test_vision_off_routes_misclassified_vlm_only_text_through_mlx_vlm(monkeypatch):
+    _install_fake_mlx(monkeypatch)
+    from core.inference import mlx_inference
+    from utils.models import model_config
+
+    attempts = []
+
+    class _Loader:
+        @staticmethod
+        def from_pretrained(name, **kwargs):
+            attempts.append(kwargs["text_only"])
+            return (
+                SimpleNamespace(config = {}, _is_vlm_model = True),
+                SimpleNamespace(tokenizer = SimpleNamespace()),
+            )
+
+    loader = types.ModuleType("unsloth_zoo.mlx.loader")
+    loader.FastMLXModel = _Loader
+    loader._is_vlm = lambda cfg: False
+    loader._mlx_vlm_only_text_model = lambda cfg, model_type: model_type == "lfm3"
+    monkeypatch.setitem(sys.modules, "unsloth_zoo.mlx.loader", loader)
+    configs = {"LiquidAI/LFM3-1.7B-MLX-4bit": {"model_type": "lfm3", "vision_config": {}}}
+    monkeypatch.setattr(
+        model_config, "_read_raw_config_json", lambda name, token: configs.get(name)
+    )
+    monkeypatch.setattr(mlx_inference, "_mlx_unsupported_model_type", lambda *a: None)
+    monkeypatch.setattr(mlx_inference, "_text_load_drops_the_tower", lambda *a: True)
+    monkeypatch.setattr(mlx_inference, "_classify_mlx_audio_type", lambda *a, **k: None)
+    monkeypatch.setattr(mlx_inference, "_row_quantized_cache_gap", lambda: None)
+    monkeypatch.setattr(
+        mlx_inference.MLXInferenceBackend, "_resolve_context_lengths", lambda *a: (8192, 8192, 8192)
+    )
+    config = SimpleNamespace(
+        identifier = "LiquidAI/LFM3-1.7B-MLX-4bit", is_vision = True, is_lora = False
+    )
+    backend = mlx_inference.MLXInferenceBackend()
+    backend.load_model(config, disable_vision = True)
+    assert attempts == [False]
+    assert backend._is_vlm is True and backend._reads_vision_input() is False
+
+
 def test_a_text_family_only_mlx_vlm_ships_is_routed_by_its_precision_folder_config(monkeypatch):
     # The repo root has no config; the loader builds from 8bit/, whose config declares the family.
     backend, config, attempts, _ = _text_family_backend(

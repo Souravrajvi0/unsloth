@@ -627,7 +627,11 @@ class TestRawConfigVlmDetection:
 
     def test_empty_vision_config_key(self, tmp_path):
         p = _write_config(tmp_path, {"vision_config": {}})
-        assert _raw_config_has_vision_config(str(p)) is True
+        assert _raw_config_has_vision_config(str(p)) is False
+
+    def test_empty_vision_config_on_text_family(self, tmp_path):
+        p = _write_config(tmp_path, {"model_type": "lfm3", "vision_config": {}})
+        assert _raw_config_has_vision_config(str(p)) is False
 
     def test_arch_suffix_detection(self, tmp_path):
         p = _write_config(

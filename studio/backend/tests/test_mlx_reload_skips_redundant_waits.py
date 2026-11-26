@@ -114,9 +114,13 @@ def test_only_the_mlx_load_holds_the_answers():
         < source.index("_handle_load(backend, config")
     )
     closed = source.rindex("hub_answers.close()")
+    preload = source.index("_preload_hf_model_info")
+    ahead = source.index("read_hub_model_info_ahead(model_name")
+    detect = source.index("_hw.detect_hardware()")
+    assert preload < ahead < detect
     assert (
-        source.index("read_hub_model_info_ahead(model_name")
-        < source.index("_hw.detect_hardware()")
+        ahead
+        < detect
         < source.index("hub_answers.close()")
         < source.index("model_info_ahead.join()")
         < source.index("mlx_refusal(model_name")
