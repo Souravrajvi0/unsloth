@@ -1008,24 +1008,8 @@ jobs:
             "$dmg_path"
 
       # ── Windows: build + sign ──
-      # install.ps1 is a bundle resource the bundler never signs, but the app runs it first.
-      - name: Sign the bundled install script
-        if: matrix.platform == 'windows-latest'
-        shell: pwsh
-        env: &azure-signing
-          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
-          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
-          AZURE_TRUSTED_SIGNING_ACCOUNT_NAME: ${{ secrets.AZURE_TRUSTED_SIGNING_ACCOUNT_NAME }}
-          AZURE_CERTIFICATE_PROFILE_NAME: ${{ secrets.AZURE_CERTIFICATE_PROFILE_NAME }}
-        run: |
-          $script = (Resolve-Path 'install.ps1').Path
-          studio/src-tauri/windows/sign-with-trusted-signing.ps1 -Path $script
-          if ($LASTEXITCODE -ne 0) { Write-Host "::error::could not sign install.ps1 (exit $LASTEXITCODE)"; exit 1 }
-          $sig = Get-AuthenticodeSignature $script
-          Write-Host "install.ps1 -> $($sig.Status) $($sig.SignerCertificate.Subject)"
-          if ($sig.Status -ne 'Valid') { Write-Host "::error::install.ps1 is $($sig.Status) after signing"; exit 1 }
-
+      # install.ps1 is signed in tauri.windows.conf.json beforeBundleCommand, immediately before
+      # NSIS embeds it; signing earlier left HashMismatch on installed copies (#19908).
       # Seed the NSIS/WebView2 tools retried and hash-checked; tauri fetches them unretried.
       - name: Prefetch Tauri Windows bundler tools
         if: matrix.platform == 'windows-latest'
@@ -1036,7 +1020,7 @@ jobs:
         id: build_windows
         if: matrix.platform == 'windows-latest'
         uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f  # v1.0.0
-        env:
+        env: &azure-signing
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           # Must be the empty string, not unset: tauri prompts for a password when absent and hangs.
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
@@ -1049,6 +1033,16 @@ jobs:
           projectPath: studio
           tauriScript: npx --prefix . tauri
           args: -v ${{ matrix.args }}
+
+      - name: Verify bundled install.ps1 inside Windows installers
+        if: matrix.platform == 'windows-latest'
+        shell: pwsh
+        env:
+          ARTIFACT_PATHS: ${{ steps.build_windows.outputs.artifactPaths }}
+        run: |
+          $paths = @($env:ARTIFACT_PATHS | ConvertFrom-Json) | Where-Object { $_ -like '*-setup.exe' }
+          if (-not $paths) { Write-Host '::error::no Windows installer to verify'; exit 1 }
+          .github/scripts/verify-windows-installer-install-ps1.ps1 -Path $paths
 
       # ── Windows: scan the signed bundles with Defender before publishing ──
       # Runner disables Defender, so restore and verify it; "!ml" is a cloud verdict, so MAPS

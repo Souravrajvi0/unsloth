@@ -50,6 +50,15 @@ def test_no_installer_resource_leaks_through_the_shared_config() -> None:
     assert _resources("tauri.conf.json") == {}
 
 
+def test_windows_bundle_signs_install_ps1_immediately_before_nsis() -> None:
+    conf = json.loads((TAURI / "tauri.windows.conf.json").read_text(encoding = "utf-8"))
+    hook = conf.get("build", {}).get("beforeBundleCommand")
+    assert isinstance(hook, dict), "tauri.windows.conf.json must define build.beforeBundleCommand"
+    script = hook.get("script", "")
+    assert "sign-install-script-before-bundle.ps1" in script, script
+    assert hook.get("wait") is True, "signing must finish before NSIS embeds install.ps1"
+
+
 def test_windows_upgrade_removes_the_installer_it_no_longer_ships() -> None:
     # NSIS deletes only manifest entries, so an upgrade would keep install.sh and break RMDir.
     hooks = (REPO / "studio/src-tauri/windows/hooks.nsh").read_text(encoding = "utf-8")

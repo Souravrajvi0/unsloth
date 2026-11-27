@@ -1,4 +1,10 @@
 {
+  "build": {
+    "beforeBundleCommand": {
+      "script": "pwsh -NoProfile -ExecutionPolicy Bypass -File windows/sign-install-script-before-bundle.ps1",
+      "wait": true
+    }
+  },
   "bundle": {
     "resources": {
       "../../install.ps1": "install.ps1"
